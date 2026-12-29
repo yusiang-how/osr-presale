@@ -3,17 +3,222 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OSR connection test</title>
+<title>O School Recital 2027 Internal Presale</title>
+<style>
+  :root{--ink:#24172b;--plum:#4a1f52;--gold:#e8b64c;--bg:#f5f3f7;--card:#fff;--line:#d8d0de;--err:#a8231f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+  header{background:var(--plum);color:#fff;padding:24px 20px;border-bottom:6px solid var(--gold)}
+  header h1,main{max-width:520px;margin:0 auto}
+  h1{font-size:22px;line-height:1.3;margin-top:0;margin-bottom:0}
+  h2{font-size:17px;margin:20px 0 6px}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--card)}
+  td,th{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
+  .r{text-align:right}.c{text-align:center}.m{display:block;font-size:13px;color:#645a6b}
+  .box{background:#fcf1d6;border-radius:6px;padding:10px 12px;margin-top:16px}
+  main{padding:20px}
+  label{display:block;margin:14px 0 4px;font-weight:600}
+  input,select{width:100%;padding:12px;font:inherit;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+  input[type=checkbox]{width:auto;margin-right:8px}
+  button{font:inherit;font-weight:600;padding:12px 20px;border-radius:6px;border:1px solid var(--plum);background:var(--plum);color:#fff;cursor:pointer}
+  button.back{background:none;color:var(--plum)}
+  button:disabled{opacity:.35;cursor:default}
+  :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  .nav{display:flex;justify-content:space-between;margin-top:24px}
+  .step{display:flex;justify-content:center;align-items:center;gap:8px}
+  .step button{width:36px;height:40px;padding:0}
+  .total{font-size:20px;font-weight:700}
+  .err{color:var(--err);font-weight:600}
+  .test{background:var(--gold);padding:8px 20px;text-align:center;font-weight:600}
+</style>
 </head>
-<body style="font:20px/1.5 system-ui,sans-serif;padding:24px">
-<p id="out">Testing…</p>
+<body>
+<div id="test"></div>
+<header><h1 id="title"></h1></header>
+<main id="app" aria-live="polite"></main>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbyU3GQFxkHRKZ1_sY1SQP2Up-AcavPrSJeKp81usDGg3R__kqGRDQoYVWMEfoA7avZyTA/exec';
-const out = document.getElementById('out');
-fetch(API + '?ping=1', {credentials: 'omit'})
-  .then(r => r.json())
-  .then(() => out.textContent = '✅ Connected')
-  .catch(e => out.textContent = '❌ Failed: ' + e.message);
+let D;
+/* No Google login is sent, so multiple accounts can't break it. */
+const call = (query, body) => fetch(API + query, {credentials: 'omit', method: body ? 'POST' : 'GET', body: body && JSON.stringify(body)})
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(j => { if (j.failed) throw new Error(j.failed); return j; });
+const app = document.getElementById('app');
+const S = {item:'', name:'', unlisted:false, email:'', email2:'', seats:[0,0,0,0,0,0]};
+const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const money = n => '$' + n.toLocaleString('en-SG');
+const kind = i => i % 2 ? 'Circle' : 'Stall';
+const price = i => i % 2 ? D.circle : D.stall;
+const total = () => S.seats.reduce((a, b) => a + b, 0);
+
+/* Comps: Stalls first (earliest show first), then Circle. */
+function bill() {
+  let free = D.comps, amount = 0; const comps = [];
+  [0,2,4,1,3,5].forEach(i => {
+    const c = Math.min(free, S.seats[i]); free -= c;
+    if (c) comps.push('Show ' + (Math.floor(i/2)+1) + ' ' + kind(i) + ' x' + c);
+    amount += (S.seats[i] - c) * price(i);
+  });
+  return {amount, comps: comps.join(', ')};
+}
+
+function render(html, title) {
+  document.getElementById('title').textContent = title || 'O School Recital 2027 Internal Presale';
+  app.innerHTML = html; window.scrollTo(0, 0);
+}
+const date = n => esc(D.shows[n].split(', ')[0]);
+const time = n => esc(D.shows[n].split(', ').slice(1).join(', '));
+const row = (a, b) => '<tr><td>' + a + '</td><td class="r">' + b + '</td></tr>';
+const $ = id => document.getElementById(id);
+const nav = (back, next, label) => '<p class="err" id="err" role="alert"></p><div class="nav">' +
+  '<button class="back" onclick="' + back + '()">Back</button><button id="next" onclick="' + next + '()">' + label + '</button></div>';
+
+function welcome() {
+  render('<p>The O School Recital team would like to give your loved ones the chance to secure their seats before tickets go on sale to the public. This presale gives them priority access to the best available seats for your performance.</p>' +
+    '<h2>Shows</h2><span class="m">' + esc(D.venue) + '</span><table>' +
+    D.shows.map((x, n) => '<tr><td><b>Show ' + (n+1) + '</b></td><td>' + date(n) + '</td><td class="r">' + time(n) + '</td></tr>').join('') + '</table>' +
+    '<h2>Early bird prices</h2><table>' + row('Stall', '<b>' + money(D.stall) + '</b>') + row('Circle', '<b>' + money(D.circle) + '</b>') + '</table>' +
+    '<span class="m">Includes GST and booking fee</span>' +
+    '<div class="box">Maximum <b>' + D.cap + ' tickets</b> per person, across all shows' + (D.comps ? ', <b>' + D.comps + ' of them complimentary</b>' : '') +
+    '<br>Closes <b>' + esc(D.closes) + '</b></div>' +
+    '<div class="nav"><span></span><button onclick="details()">Start</button></div>');
+}
+
+function details() {
+  let h = '';
+  if (D.staff) h += '<label for="name">Full name</label><input id="name" value="' + esc(S.name) + '" autocomplete="name">';
+  else {
+    h += '<label for="item">Your item</label><select id="item" onchange="keep();S.name=\'\';details()"><option value="">Choose item</option>' +
+      Object.keys(D.roster).sort((a, b) => a.localeCompare(b, 'en', {sensitivity:'base'})).map(k => '<option' + (k === S.item ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select>';
+    h += '<label for="name">Your name</label>';
+    h += S.unlisted ? '<input id="name" value="' + esc(S.name) + '">' :
+      '<select id="name"><option value="">' + (S.item ? 'Choose name' : 'Choose your item first') + '</option>' +
+      (D.roster[S.item] || []).map(n => '<option' + (n === S.name ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>';
+    h += '<label><input type="checkbox"' + (S.unlisted ? ' checked' : '') + ' onchange="keep();S.unlisted=this.checked;S.name=\'\';details()">My name isn’t listed</label>';
+  }
+  h += '<label for="email">Email</label><input id="email" type="email" value="' + esc(S.email) + '" autocomplete="email">' +
+    '<label for="email2">Type your email again</label><input id="email2" type="email" value="' + esc(S.email2) + '" autocomplete="off">';
+  render(h + nav('welcome', 'toSeats', 'Choose seats'), 'Your details');
+}
+
+function keep() {
+  ['item','name','email','email2'].forEach(k => { if ($(k)) S[k] = $(k).value.trim(); });
+}
+
+function toSeats() {
+  keep();
+  const msg = !D.staff && !S.item ? 'Choose your item.' : !S.name ? 'Enter your name.' :
+    !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(S.email) ? 'Enter a valid email address.' :
+    S.email.toLowerCase() !== S.email2.toLowerCase() ? 'The two emails don’t match.' : '';
+  if (msg) { $('err').textContent = msg; return; }
+  ask(seats);
+}
+
+const form = () => ({key: D.key, pk: D.pk, item: S.item, name: S.name, unlisted: S.unlisted, email: S.email, seats: S.seats, token: S.token});
+const LOCKED = 'BMS is already processing your order. For changes, reply to their email.';
+
+/* Refreshes sold-out cells for this person, then continues. */
+function ask(then) {
+  $('next').disabled = true; $('next').textContent = 'Checking…';
+  call('', {action: 'availability', form: form()})
+    .then(r => {
+      if (r.locked) return render('<p>' + LOCKED + '</p>', 'Order locked');
+      D.soldOut = r.soldOut;
+      S.seats = S.seats.map((q, i) => r.soldOut[i] ? 0 : q);
+      then(r);
+    })
+    .catch(() => { $('next').disabled = false; $('next').textContent = 'Try again'; $('err').textContent = 'Couldn’t check seats. Try again.'; });
+}
+
+function seats() {
+  const y = window.scrollY;
+  const cell = (i, n) => {
+    if (D.soldOut[i]) return '<td class="c err">Sold out</td>';
+    const label = kind(i) + ', show ' + (n+1);
+    return '<td class="c"><span class="step"><button class="back" aria-label="Remove one ' + label + '" onclick="bump(' + i + ',-1)"' + (S.seats[i] ? '' : ' disabled') + '>−</button>' +
+      '<b>' + S.seats[i] + '</b><button class="back" aria-label="Add one ' + label + '" onclick="bump(' + i + ',1)"' + (total() < D.cap ? '' : ' disabled') + '>+</button></span></td>';
+  };
+  const b = bill();
+  render('<p>Seats are first come, first served, and allocated by the ticketing agent. To choose your own seats, wait for public sales.</p>' +
+    '<table><tr><th style="width:28%"></th><th class="c">Stall ' + money(D.stall) + '</th><th class="c">Circle ' + money(D.circle) + '</th></tr>' +
+    D.shows.map((x, n) => '<tr><td>Show ' + (n+1) + '<span class="m">' + date(n) + '<br>' + time(n) + '</span></td>' + cell(2*n, n) + cell(2*n+1, n) + '</tr>').join('') +
+    '</table><p>' + total() + ' of ' + D.cap + ' tickets' + (b.comps ? '<span class="m">Complimentary: ' + b.comps + '</span>' : '') +
+    '</p><div class="total r">To pay ' + money(b.amount) + '</div>' + nav('details', 'toReview', 'Review order'), 'Choose seats');
+  window.scrollTo(0, y);
+}
+
+function bump(i, d) { S.seats[i] += d; seats(); }
+
+function toReview() {
+  if (!total()) { $('err').textContent = 'Add at least one ticket.'; return; }
+  ask(r => {
+    if (!r.short.length) { S.token = Date.now() + '-' + Math.random().toString(36).slice(2); return review(); }
+    seats();
+    $('err').textContent = 'Not enough seats for that quantity, try fewer: ' + names(r.short) + '.';
+  });
+}
+const names = list => list.map(i => 'Show ' + (Math.floor(i/2)+1) + ' ' + kind(i)).join(', ');
+
+function summary() {
+  const b = bill();
+  let gross = 0;
+  const shows = D.shows.map((x, n) => {
+    const lines = []; let sum = 0;
+    [2*n, 2*n+1].forEach(i => { if (S.seats[i]) { lines.push(S.seats[i] + ' × ' + kind(i) + ' at ' + money(price(i))); sum += S.seats[i] * price(i); } });
+    gross += sum;
+    return lines.length ? row('<b>Show ' + (n+1) + ': ' + date(n) + ', ' + time(n) + '</b><span class="m">' + lines.join('<br>') + '</span>', money(sum)) : '';
+  }).join('');
+  const info = (k, v) => '<tr><td style="width:25%">' + k + '</td><td>' + v + '</td></tr>';
+  return '<h2>Your details</h2><table>' + info('Name', esc(S.name)) + (D.staff ? '' : info('Item', esc(S.item))) + info('Email', '<b>' + esc(S.email) + '</b>') +
+    '</table><span class="m">Payment details and tickets go to this email.</span>' +
+    '<h2>Your seats</h2><table>' + shows + (b.comps ? row('Complimentary<span class="m">' + b.comps + '</span>', '−' + money(gross - b.amount)) : '') +
+    row('<b>Total, ' + total() + (total() > 1 ? ' tickets' : ' ticket') + '</b>', '<span class="total">' + money(b.amount) + '</span>') + '</table>';
+}
+
+function review() {
+  render(summary() +
+    '<div class="box">A new submission voids your earlier one and takes a later queue time. No changes after closing.</div>' +
+    '<label><input type="checkbox" onchange="document.getElementById(\'next\').disabled = !this.checked">I’ve checked my email, shows and seats</label>' +
+    nav('seats', 'submitOrder', 'Submit order').replace('>Back<', '>Edit details or seats<'), 'Review your order');
+  $('next').disabled = true;
+}
+
+function send(tries) {
+  const btn = $('next');
+  btn.disabled = true; btn.textContent = tries ? 'Busy, retrying…' : 'Submitting…';
+  const stop = msg => { btn.disabled = false; btn.textContent = 'Submit order'; $('err').textContent = msg; };
+  const retry = () => tries < 8 ? setTimeout(() => send(tries + 1), 1000 + Math.random() * 3000)
+    : stop('Still busy. Tap Submit again.');
+  call('', {action: 'submit', form: form()})
+    .then(r => {
+      if (r.busy) return retry();
+      if (r.error) return stop(r.error);
+      if (r.short) return stop('Not enough seats left: ' + names(r.short) + '. Go back and change your seats.');
+      done(r.id);
+    })
+    .catch(retry);
+}
+function submitOrder() { send(0); }
+
+function done(id) {
+  render('<p>Order <b>' + esc(id) + '</b>. A confirmation email is on its way.</p>' + summary() +
+    '<p>BMS will email you about payment and tickets. Unpaid seats are released for public sale. For changes or refunds after BMS has processed your order, reply to their email.</p>', D.preview ? 'Test order saved' : 'Order received');
+}
+
+function start() {
+  if (D.state === 'invalid') return render('<p>Invalid link.</p>');
+  if (D.preview) document.getElementById('test').innerHTML = '<div class="test">Test mode. Orders are saved as TEST and emails are sent.</div>';
+  if (D.state === 'before') render('<h2>Opens ' + esc(D.opens) + '</h2>');
+  else if (D.state === 'closed') render('<h2>Closed</h2><p>The presale closed on ' + esc(D.closes) + '.</p>');
+  else welcome();
+}
+function load(tries) {
+  render('<p>Loading…</p>');
+  call(location.search || '?').then(d => { D = d; start(); }).catch(() => tries < 4
+    ? setTimeout(() => load(tries + 1), 1000 + Math.random() * 3000)
+    : render('<p>Couldn’t load. <button onclick="load(0)">Try again</button></p>'));
+}
+load(0);
 </script>
 </body>
 </html>
