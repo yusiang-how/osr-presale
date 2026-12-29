@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSR rush test</title>
+</head>
+<body style="font:17px/1.6 system-ui,sans-serif;padding:20px">
+<h2>Rush test: 30 orders at once</h2>
+<button id="go" style="font:inherit;padding:12px 24px">Start</button>
+<p id="out"></p>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyU3GQFxkHRKZ1_sY1SQP2Up-AcavPrSJeKp81usDGg3R__kqGRDQoYVWMEfoA7avZyTA/exec';
+const q = new URLSearchParams(location.search), pk = q.get('preview'), key = q.get('key');
+const out = document.getElementById('out'), go = document.getElementById('go');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let saved = 0, retries = 0, failed = [], slowest = 0;
+
+function order(n) {
+  const staff = n % 5 === 0, seats = [0, 0, 0, 0, 0, 0];
+  const count = 1 + Math.floor(Math.random() * 5);
+  for (let i = 0; i < count; i++) seats[Math.floor(Math.random() * 6)]++;
+  const id = String(n).padStart(2, '0');
+  return { key: staff ? key : '', pk: pk, item: staff ? '' : 'Aldrin', unlisted: !staff,
+    name: 'FAKE ' + (staff ? 'Staff ' : 'Dancer ') + id, email: 'fake' + id + '@example.com',
+    seats: seats, token: 'load-' + Date.now() + '-' + n };
+}
+
+async function send(form) {
+  const start = Date.now();
+  for (let tries = 0; tries <= 8; tries++) {
+    try {
+      const r = await fetch(API, { method: 'POST', credentials: 'omit', body: JSON.stringify({ action: 'submit', form: form }) }).then(x => x.json());
+      if (r.id) { saved++; slowest = Math.max(slowest, (Date.now() - start) / 1000); return show(); }
+      if (r.error || r.short) break;
+    } catch (e) {}
+    retries++; show();
+    await wait(1000 + Math.random() * 3000);
+  }
+  failed.push(form.name); show();
+}
+
+function show(done) {
+  out.textContent = (done ? 'Finished. ' : 'Running… ') + 'Saved ' + saved + ', retries ' + retries +
+    ', failed ' + failed.length + (failed.length ? ' (' + failed.join(', ') + ')' : '') + ', slowest ' + Math.round(slowest) + 's';
+}
+
+go.onclick = async () => {
+  if (!pk || !key) { out.textContent = 'Add the TEST staff ending to this page’s link.'; return; }
+  go.disabled = true;
+  const forms = Array.from({ length: 30 }, (_, i) => order(i + 1));
+  await Promise.all(forms.map(send));
+  // One resubmission, so the tracker also shows a VOID row
+  await send(Object.assign({}, forms[0], { token: 'load-again-' + Date.now() }));
+  show(true);
+};
+</script>
+</body>
+</html>
