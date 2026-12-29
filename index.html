@@ -14,7 +14,7 @@
   h2{font-size:17px;margin:20px 0 6px}
   table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--card)}
   td,th{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
-  .r{text-align:right}.c{text-align:center}.m{display:block;font-size:13px;color:#645a6b}
+  .r{text-align:right}td.r{width:84px}.nw{white-space:nowrap}ul{padding-left:20px}.c{text-align:center}.m{display:block;font-size:13px;color:#645a6b}
   .box{background:#fcf1d6;border-radius:6px;padding:10px 12px;margin-top:16px}
   main{padding:20px}
   label{display:block;margin:14px 0 4px;font-weight:600}
@@ -69,7 +69,7 @@ function render(html, title) {
   app.innerHTML = html; window.scrollTo(0, 0);
 }
 const date = n => esc(D.shows[n].split(', ')[0]);
-const time = n => esc(D.shows[n].split(', ').slice(1).join(', '));
+const time = n => '<span class="nw">' + esc(D.shows[n].split(', ').slice(1).join(', ')) + '</span>';
 const row = (a, b) => '<tr><td>' + a + '</td><td class="r">' + b + '</td></tr>';
 const $ = id => document.getElementById(id);
 const nav = (back, next, label) => '<p class="err" id="err" role="alert"></p><div class="nav">' +
@@ -78,11 +78,18 @@ const nav = (back, next, label) => '<p class="err" id="err" role="alert"></p><di
 function welcome() {
   render('<p>The O School Recital team would like to give your loved ones the chance to secure their seats before tickets go on sale to the public. This presale gives them priority access to the best available seats for your performance.</p>' +
     '<h2>Shows</h2><span class="m">' + esc(D.venue) + '</span><table>' +
-    D.shows.map((x, n) => '<tr><td><b>Show ' + (n+1) + '</b></td><td>' + date(n) + '</td><td class="r">' + time(n) + '</td></tr>').join('') + '</table>' +
+    D.shows.map((x, n) => '<tr><td style="width:35%"><b>Show ' + (n+1) + '</b></td><td>' + date(n) + '<br>' + time(n) + '</td></tr>').join('') + '</table>' +
     '<h2>Early bird prices</h2><table>' + row('Stall', '<b>' + money(D.stall) + '</b>') + row('Circle', '<b>' + money(D.circle) + '</b>') + '</table>' +
     '<span class="m">Includes GST and booking fee</span>' +
     '<div class="box">Maximum <b>' + D.cap + ' tickets</b> per person, across all shows' + (D.comps ? ', <b>' + D.comps + ' of them complimentary</b>' : '') +
     '<br>Closes <b>' + esc(D.closes) + '</b></div>' +
+    (D.staff ? '' : '<h2>Your tickets</h2><p>As a performer, you are entitled to purchase up to 5 tickets across all shows and seating categories, prioritizing your family and loved ones.</p>' +
+      '<p><b>Examples</b></p><ul><li>2x Stall, 3x Circle for Show 3 = 5 tickets total.</li><li>2x Stall for Show 1 + 2x Circle for Show 2 + 1x Stall for Show 3 = 5 tickets total.</li></ul>' +
+      '<p>If you require extra tickets for your friends, we seek your patience to wait for the public sales.</p>') +
+    '<h2>Ticketing timeline</h2><table>' +
+    [['25 Jan – 7 Feb', (D.staff ? 'Internal Presale' : 'Performer Internal Presale') + ' <b>(submit orders by 7 Feb 2027, 2359)</b><br><i>Any changes or submissions after the closing date will not be accepted.</i>'],
+     ['20 Feb – 5 Mar', 'Public Early Bird Sales'],
+     ['6 Mar – 13 Mar', 'Public Normal Sales']].map(t => '<tr><td style="width:30%"><b>' + t[0] + '</b></td><td>' + t[1] + '</td></tr>').join('') + '</table>' +
     '<div class="nav"><span></span><button onclick="details()">Start</button></div>');
 }
 
@@ -141,9 +148,9 @@ function seats() {
       '<b>' + S.seats[i] + '</b><button class="back" aria-label="Add one ' + label + '" onclick="bump(' + i + ',1)"' + (total() < D.cap ? '' : ' disabled') + '>+</button></span></td>';
   };
   const b = bill();
-  render('<p>Seats are first come, first served, and allocated by the ticketing agent. To choose your own seats, wait for public sales.</p>' +
-    '<table><tr><th style="width:28%"></th><th class="c">Stall ' + money(D.stall) + '</th><th class="c">Circle ' + money(D.circle) + '</th></tr>' +
-    D.shows.map((x, n) => '<tr><td>Show ' + (n+1) + '<span class="m">' + date(n) + '<br>' + time(n) + '</span></td>' + cell(2*n, n) + cell(2*n+1, n) + '</tr>').join('') +
+  render('<h2>Seat allocation</h2><p>Seats will be allocated by the ticketing agent on a first-come, first-served basis, ensuring the best available seats for your loved ones.</p><p>If you’d prefer to select your own seats, please wait for Public Early Bird sales.</p>' +
+    '<table><tr><th class="c">Stall ' + money(D.stall) + '</th><th class="c">Circle ' + money(D.circle) + '</th></tr>' +
+    D.shows.map((x, n) => '<tr><td colspan="2" style="background:#ece6f0"><b>Show ' + (n+1) + '</b><span class="m">' + date(n) + ', ' + time(n) + '</span></td></tr><tr>' + cell(2*n, n) + cell(2*n+1, n) + '</tr>').join('') +
     '</table><p>' + total() + ' of ' + D.cap + ' tickets' + (b.comps ? '<span class="m">Complimentary: ' + b.comps + '</span>' : '') +
     '</p><div class="total r">To pay ' + money(b.amount) + '</div>' + nav('details', 'toReview', 'Review order'), 'Choose seats');
   window.scrollTo(0, y);
